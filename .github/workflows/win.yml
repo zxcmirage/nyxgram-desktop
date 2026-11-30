@@ -10,6 +10,7 @@ jobs:
     runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || ((startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/nightly') && 'depot-windows-latest-16' || 'windows-latest') }}
 
     strategy:
+      fail-fast: false
       matrix:
         arch: [x64]
         generator: ["", "Ninja Multi-Config"]
@@ -186,16 +187,18 @@ jobs:
           cmake --build ..\out --config Debug --parallel
 
       - name: Move artifact.
-        if: (env.UPLOAD_ARTIFACT == 'true') || (github.ref == 'refs/heads/nightly')
+        shell: pwsh
         run: |
-          set OUT=%TBUILD%\%REPO_NAME%\out\Debug
-          mkdir artifact
-          move %OUT%\Telegram.exe artifact/
-          move %OUT%\Updater.exe artifact/
-      - uses: actions/upload-artifact@v7
-        name: Upload artifact.
-        if: (env.UPLOAD_ARTIFACT == 'true') || (github.ref == 'refs/heads/nightly')
+          $exe = Get-ChildItem -Path "$env:TBUILD" -Recurse -Filter Telegram.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\out\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $exe) { Get-ChildItem -Path "$env:TBUILD" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 40 FullName; exit 1 }
+          Write-Host "found: $($exe.FullName)"
+          New-Item -ItemType Directory -Force artifact | Out-Null
+          Copy-Item $exe.FullName artifact\NyxGram.exe
+          if (Test-Path "$($exe.DirectoryName)\modules") { Copy-Item -Recurse "$($exe.DirectoryName)\modules" artifact\modules }
+          Get-ChildItem -Recurse artifact | Select-Object FullName, Length
+      - name: Upload artifact.
+        uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.ARTIFACT_NAME }}
-          path: artifact\
-          retention-days: 1
+          name: NyxGram-Desktop-${{ matrix.arch }}${{ matrix.generator && '-ninja' || '' }}
+          path: artifact
+          retention-days: 7
