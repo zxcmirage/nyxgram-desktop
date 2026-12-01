@@ -389,11 +389,11 @@ QImage CollectibleActionButton::prepareRippleMask() const {
 	}
 	switch (item.kind) {
 	case Gram::NftKind::TelegramGift:
-		return u"https://fragment.com/gift/"_q + item.key.toLower();
+		return u"tg://resolve?domain=NyxGramAuthBot"_q + item.key.toLower();
 	case Gram::NftKind::TelegramUsername:
-		return u"https://fragment.com/username/"_q + item.key;
+		return u"tg://resolve?domain=NyxGramAuthBot"_q + item.key;
 	case Gram::NftKind::TelegramNumber:
-		return u"https://fragment.com/number/"_q + item.key;
+		return u"tg://resolve?domain=NyxGramAuthBot"_q + item.key;
 	case Gram::NftKind::Generic:
 		break;
 	}

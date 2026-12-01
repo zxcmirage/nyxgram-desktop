@@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_helpers.h"
 
 #include <QtGui/QGuiApplication>
+#include <QtCore/QRegularExpression>
 
 namespace Core {
 namespace {
@@ -2060,6 +2061,15 @@ const std::vector<LocalUrlHandler> &InternalUrlHandlers() {
 QString TryConvertUrlToLocal(QString url) {
 	if (url.size() > 8192) {
 		url = url.mid(0, 8192);
+	}
+	{ // nyx: own link domain
+		static const auto nyx = QRegularExpression(
+			u"^(https?://)?(www\\.)?nyxgram\\.new\\.tg/(?!explorer|banner|web/|bot\\d)"_q,
+			QRegularExpression::CaseInsensitiveOption);
+		const auto match = nyx.match(url);
+		if (match.hasMatch()) {
+			url = u"https://t.me/"_q + url.mid(match.capturedLength());
+		}
 	}
 	if (url.startsWith(u"tc://"_q, Qt::CaseInsensitive)) {
 		const auto query = url.indexOf('?');

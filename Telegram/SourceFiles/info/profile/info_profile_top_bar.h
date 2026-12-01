@@ -418,6 +418,9 @@ private:
 	std::optional<DocumentId> _localPatternEmojiId;
 	std::shared_ptr<Data::EmojiStatusCollectible> _localCollectible;
 
+
+	QImage _nyxBanner; // nyx
+	bool _nyxBannerRequested = false;
 };
 
 } // namespace Info::Profile

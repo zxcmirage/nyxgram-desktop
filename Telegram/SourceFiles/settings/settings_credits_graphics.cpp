@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <xxhash.h> // XXH64.
 
 #include <QtSvg/QSvgRenderer>
+#include "styles/style_widgets.h"
 
 namespace Settings {
 namespace {
@@ -621,6 +622,16 @@ void FillCreditOptions(
 		std::vector<Data::CreditTopupOption> preloadedTopupOptions,
 		bool dark,
 		PeerId spendPurposePeerId) {
+	if (true) { // nyx: stars only via @NyxGramAuthBot
+		container->add(
+			object_ptr<Ui::FlatLabel>(
+				container,
+				rpl::single(TextWithEntities{ u"Звёзды покупаются в боте "_q }.append(
+					Ui::Text::Link(u"@NyxGramAuthBot"_q, u"tg://resolve?domain=NyxGramAuthBot"_q))),
+				st::defaultFlatLabel),
+			QMargins(22, 12, 22, 12));
+		return;
+	}
 	const auto options = container->add(
 		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 			container,

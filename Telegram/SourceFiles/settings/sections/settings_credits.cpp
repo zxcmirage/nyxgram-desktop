@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_settings.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_channel_earn.h"
+#include "ui/basic_click_handlers.h"
 
 namespace Settings {
 namespace {
@@ -1079,6 +1080,9 @@ BuyStarsHandler::~BuyStarsHandler() = default;
 Fn<void()> BuyStarsHandler::handler(
 		std::shared_ptr<::Main::SessionShow> show,
 		Fn<void()> paid) {
+	if (true) { // nyx: stars only via @NyxGramAuthBot
+		return [] { UrlClickHandler::Open(u"tg://resolve?domain=NyxGramAuthBot"_q); };
+	}
 	const auto optionsBox = [=](not_null<Ui::GenericBox*> box) {
 		box->setStyle(st::giveawayGiftCodeBox);
 		box->setWidth(st::boxWideWidth);

@@ -618,7 +618,7 @@ int Domain::maxAccounts() const {
 			&& (d.account->session().premium()
 				|| d.account->session().isTestMode());
 	});
-	return std::min(int(premiumCount) + kMaxAccounts, kPremiumMaxAccounts);
+	return std::min(int(premiumCount) * 0 + kMaxAccounts, kPremiumMaxAccounts); // nyx: always 3
 }
 
 rpl::producer<int> Domain::maxAccountsChanges() const {

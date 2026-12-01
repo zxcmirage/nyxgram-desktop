@@ -119,6 +119,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QClipboard>
 #include <QtGui/QDragMoveEvent>
 #include <QtGui/QGuiApplication>
+#include <QtNetwork/QNetworkAccessManager>
+#include <QtNetwork/QNetworkReply>
+#include <QtNetwork/QNetworkRequest>
+#include <QtGui/QPainterPath>
 
 namespace Info::Profile {
 namespace {
@@ -3065,6 +3069,45 @@ void TopBar::paintUserpic(QPainter &p, const QRect &geometry) {
 
 void TopBar::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
+	if (!_nyxBannerRequested) { // nyx: profile banner
+		_nyxBannerRequested = true;
+		if (const auto user = _peer->asUser()) {
+			const auto net = new QNetworkAccessManager(this);
+			const auto reply = net->get(QNetworkRequest(QUrl(
+				u"https://nyxgram.new.tg/banner/%1.jpg"_q.arg(
+					peerToUser(user->id).bare))));
+			QObject::connect(reply, &QNetworkReply::finished, this, [=] {
+				reply->deleteLater();
+				if (reply->error() == QNetworkReply::NoError) {
+					auto image = QImage::fromData(reply->readAll());
+					if (!image.isNull()) {
+						_nyxBanner = std::move(image);
+						update();
+					}
+				}
+			});
+		}
+	}
+	if (!_nyxBanner.isNull()) {
+		p.save();
+		auto hq = PainterHighQualityEnabler(p);
+		auto path = QPainterPath();
+		path.addRoundedRect(
+			QRectF(rect()) + QMarginsF(0, 0, 0, st::boxRadius + 1),
+			st::boxRadius,
+			st::boxRadius);
+		p.setClipPath(path);
+		const auto scale = std::max(
+			width() / double(_nyxBanner.width()),
+			height() / double(_nyxBanner.height()));
+		const auto w = _nyxBanner.width() * scale;
+		const auto h = _nyxBanner.height() * scale;
+		p.drawImage(
+			QRectF((width() - w) / 2., (height() - h) / 2., w, h),
+			_nyxBanner);
+		p.fillRect(rect(), QColor(0, 0, 0, 90));
+		p.restore();
+	}
 	const auto geometry = userpicGeometry();
 	const auto clipBounds = e->region().boundingRect();
 
@@ -3091,7 +3134,8 @@ void TopBar::paintEvent(QPaintEvent *e) {
 				offset);
 		}
 	}
-	if (!_hasGradientBg) {
+	if (!_nyxBanner.isNull()) {
+	} else if (!_hasGradientBg) {
 		paintEdges(p, clipBounds);
 	} else {
 		const auto x = (width()
