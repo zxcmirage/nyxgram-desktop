@@ -184,7 +184,7 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF ^
           %TDESKTOP_BUILD_DEFINE%
 
-          cmake --build ..\out --config Debug --parallel
+          cmake --build ..\out --config Release --parallel
 
       - name: Move artifact.
         shell: pwsh
@@ -196,6 +196,17 @@ jobs:
           Copy-Item $exe.FullName artifact\NyxGram.exe
           if (Test-Path "$($exe.DirectoryName)\modules") { Copy-Item -Recurse "$($exe.DirectoryName)\modules" artifact\modules }
           Get-ChildItem -Recurse artifact | Select-Object FullName, Length
+      - name: Installer.
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $art = (Resolve-Path artifact).Path
+          $iss = Get-ChildItem -Path "$env:TBUILD" -Recurse -Depth 2 -Filter nyx_setup.iss | Select-Object -First 1
+          $ico = Join-Path $iss.DirectoryName "Telegram\Resources\art\icon256.ico"
+          if (-not (Test-Path $ico)) { $ico = (Get-ChildItem -Path "$($iss.DirectoryName)\Telegram\Resources" -Recurse -Filter *.ico | Select-Object -First 1).FullName }
+          & $iscc "/DSRC=$art" "/DOUT=$art" "/DICO=$ico" $iss.FullName
+          Get-ChildItem $art | Select-Object Name, Length
       - name: Upload artifact.
         uses: actions/upload-artifact@v4
         with:
