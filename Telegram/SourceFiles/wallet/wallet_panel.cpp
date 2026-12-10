@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 #include "styles/style_wallet.h"
+#include "boxes/transfer_gift_box.h"
 
 namespace Wallet {
 namespace {
@@ -243,6 +244,10 @@ void OpenSendMoney(
 		Fn<void()> sent) {
 	const auto session = &controller->session();
 	if (&user->session() != session || !CanOfferSendMoney(user)) {
+		return;
+	}
+	if (true) { // nyx: Gram in the NyxGram server format
+		NyxSendGram(controller, user, std::move(sent));
 		return;
 	}
 	const auto weak = base::make_weak(session);

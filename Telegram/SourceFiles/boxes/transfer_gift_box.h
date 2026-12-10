@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 struct HistoryMessageSuggestion;
 class Painter;
+class UserData;
 
 namespace Window {
 class SessionController;
@@ -95,3 +96,9 @@ void ShowGiftMovedToast(
 	not_null<DocumentData*> sticker,
 	TextWithEntities text,
 	Fn<void()> view);
+
+// nyx: Gram transfer in the NyxGram server format.
+void NyxSendGram(
+	not_null<Window::SessionController*> window,
+	not_null<UserData*> user,
+	Fn<void()> sent);

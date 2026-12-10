@@ -72,6 +72,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_layers.h" // boxLabel.
 #include "styles/style_settings.h"
 #include "styles/style_wallet.h"
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include "base/random.h"
 
 namespace {
 
@@ -131,6 +134,8 @@ struct GiftPasswordStep {
 	Fn<void()> succeeded;
 	Fn<void(const MTP::Error &)> failed;
 	Fn<void()> dismissed;
+	QString nyxTitle; // nyx: custom password box texts
+	QString nyxDescription;
 };
 
 class GiftPasswordFlow final
@@ -303,6 +308,12 @@ void GiftPasswordFlow::showPasswordBox(
 	fields.customTitle = tr::lng_gift_transfer_password_title();
 	fields.customDescription
 		= tr::lng_gift_transfer_password_description(tr::now);
+	if (!_step.nyxTitle.isEmpty()) {
+		fields.customTitle = rpl::single(_step.nyxTitle);
+	}
+	if (!_step.nyxDescription.isEmpty()) {
+		fields.customDescription = _step.nyxDescription;
+	}
 	fields.customSubmitButton = tr::lng_passcode_submit();
 	fields.customCheckCallback = [self = shared_from_this()](
 			const Core::CloudPasswordResult &check,
@@ -2086,5 +2097,106 @@ void ShowActionLocked(
 		.confirmed = [=](Fn<void()> close) { open(); close(); },
 		.confirmText = tr::lng_gift_transfer_confirm_button(),
 		.title = tr::lng_gift_transfer_locked_title(),
+	}));
+}
+
+
+// nyx: Gram transfer in the NyxGram server format (same as Android):
+// wallet.sendTransfer with data_normal = JSON intent + tmp_password.
+void NyxSendGram(
+		not_null<Window::SessionController*> window,
+		not_null<UserData*> user,
+		Fn<void()> sent) {
+	const auto session = &window->session();
+	const auto show = window->uiShow();
+	window->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(rpl::single(u"Отправить Gram"_q));
+		const auto amount = box->addRow(object_ptr<Ui::InputField>(
+			box,
+			st::defaultInputField,
+			rpl::single(u"Сумма, Gram"_q),
+			QString()));
+		const auto comment = box->addRow(object_ptr<Ui::InputField>(
+			box,
+			st::defaultInputField,
+			rpl::single(u"Комментарий (необязательно)"_q),
+			QString()));
+		box->setFocusCallback([=] { amount->setFocusFast(); });
+		const auto parseNanos = [=]() -> int64 {
+			auto text = amount->getLastText().trimmed();
+			text.replace(',', '.');
+			const auto parts = text.split('.');
+			if (text.isEmpty() || parts.size() > 2) {
+				return 0;
+			}
+			auto ok = true;
+			const auto whole = parts[0].isEmpty() ? 0LL : parts[0].toLongLong(&ok);
+			if (!ok || whole < 0 || whole > 9000000LL) {
+				return 0;
+			}
+			auto fraction = (parts.size() == 2) ? parts[1] : QString();
+			if (fraction.size() > 9) {
+				return 0;
+			}
+			fraction = fraction.leftJustified(9, '0');
+			const auto frac = fraction.toLongLong(&ok);
+			return ok ? (whole * 1000000000LL + frac) : 0;
+		};
+		box->addButton(rpl::single(u"Отправить"_q), [=] {
+			const auto nanos = parseNanos();
+			if (nanos <= 0) {
+				amount->showError();
+				return;
+			}
+			const auto text = comment->getLastText().trimmed().left(140);
+			const auto send = [=](
+					const QByteArray &tmpPassword,
+					Fn<void()> done,
+					Fn<void(const MTP::Error &)> fail) {
+				auto randomId = int64(base::RandomValue<uint64>() & 0x1FFFFFFFFFFFFFULL /* exact in JSON double */);
+				while (!randomId) {
+					randomId = int64(base::RandomValue<uint64>() & 0x1FFFFFFFFFFFFFULL /* exact in JSON double */);
+				}
+				auto intent = QJsonObject();
+				intent.insert(u"version"_q, 1);
+				intent.insert(u"recipient_user_id"_q, QJsonValue(qint64(peerToUser(user->id).bare)));
+				intent.insert(u"random_id"_q, QJsonValue(qint64(randomId)));
+				intent.insert(u"amount_nanoton"_q, QJsonValue(qint64(nanos)));
+				if (!text.isEmpty()) {
+					intent.insert(u"comment"_q, text);
+				}
+				intent.insert(u"tmp_password"_q, QString::fromLatin1(tmpPassword.toBase64()));
+				const auto data = QJsonDocument(intent).toJson(QJsonDocument::Compact);
+				session->api().request(MTPwallet_SendTransfer(
+					MTP_flags(MTPwallet_SendTransfer::Flag(0)),
+					MTP_bytes(data),
+					MTPbytes(),
+					user->inputUser(),
+					MTP_long(randomId)
+				)).done([=](const MTPUpdates &result) {
+					session->api().applyUpdates(result);
+					done();
+				}).fail(fail).send();
+			};
+			const auto weakBox = base::weak_qptr<Ui::GenericBox>(box.get());
+			RequestWithGiftPassword(window, box, {
+				.send = send,
+				.succeeded = [=] {
+					show->showToast(u"Gram отправлены"_q);
+					if (const auto strong = weakBox.get()) {
+						strong->closeBox();
+					}
+					if (sent) {
+						sent();
+					}
+				},
+				.failed = [=](const MTP::Error &error) {
+					show->showToast(error.type());
+				},
+				.nyxTitle = u"Перевод Gram"_q,
+				.nyxDescription = u"Введи облачный пароль, чтобы подтвердить перевод"_q,
+			});
+		});
+		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 	}));
 }
