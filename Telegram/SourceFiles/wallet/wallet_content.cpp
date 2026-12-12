@@ -157,6 +157,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_wallet.h"
 #include "styles/style_widgets.h"
 #include "styles/style_window.h"
+#include "boxes/transfer_gift_box.h"
+#include "chat_helpers/compose/compose_show.h"
 
 namespace Wallet {
 namespace {
@@ -16754,6 +16756,15 @@ void ShowSendToUser(
 	const auto userId = peerToUser(user->id);
 	if (session->data().userLoaded(userId) != user) {
 		return;
+	}
+	if (!user->isSelf()) { // nyx: Gram in the NyxGram server format, no TON wallet needed
+		if (const auto window = MakeChatShow(show, true)->resolveWindow()) {
+			if (const auto panel = session->wallet().panel()) {
+				panel->hideGetDuration();
+			}
+			NyxSendGram(window, user, sent);
+			return;
+		}
 	}
 	WhenWalletReady(show, [=] {
 		const auto error = session->wallet().userAddresses(

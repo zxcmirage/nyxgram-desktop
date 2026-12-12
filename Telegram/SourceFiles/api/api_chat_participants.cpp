@@ -57,11 +57,48 @@ void ApplyMegagroupAdmins(not_null<ChannelData*> channel, Members list) {
 
 	auto adding = base::flat_set<UserId>();
 	auto addingRanks = base::flat_map<UserId, QString>();
+	auto nyxMemberTags = base::flat_map<UserId, QString>();
 	for (const auto &p : list) {
 		if (p.isUser()) {
+			if (!p.isCreatorOrAdmin()) { // nyx: a member with a tag is not an admin
+				if (!p.rank().isEmpty()) {
+					nyxMemberTags.emplace(p.userId(), p.rank());
+				}
+				continue;
+			}
 			adding.emplace(p.userId());
 			if (!p.rank().isEmpty()) {
 				addingRanks.emplace(p.userId(), p.rank());
+			}
+		}
+	}
+	{
+		auto &ranks = channel->mgInfo->memberRanks;
+		auto nyxDropped = base::flat_set<UserId>();
+		const auto &admins = channel->mgInfo->admins;
+		const auto creator = channel->mgInfo->creator;
+		for (auto i = ranks.begin(); i != ranks.end();) {
+			const auto staff = admins.contains(i->first)
+				|| (creator && peerToUser(creator->id) == i->first)
+				|| addingRanks.contains(i->first);
+			if (!staff && !nyxMemberTags.contains(i->first)) {
+				nyxDropped.emplace(i->first);
+				i = ranks.erase(i);
+			} else {
+				++i;
+			}
+		}
+		auto nyxChanged = std::move(nyxDropped);
+		for (const auto &[id, rank] : nyxMemberTags) {
+			const auto j = ranks.find(id);
+			if (j == ranks.end() || j->second != rank) {
+				ranks[id] = rank;
+				nyxChanged.emplace(id);
+			}
+		}
+		if (!nyxChanged.empty()) {
+			if (const auto history = channel->owner().historyLoaded(channel)) {
+				history->applyGroupAdminChanges(nyxChanged);
 			}
 		}
 	}

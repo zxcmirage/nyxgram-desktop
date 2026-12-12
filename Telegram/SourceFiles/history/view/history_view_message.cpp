@@ -1174,6 +1174,10 @@ void Message::refreshRightBadge() {
 		if (!fromRank.isEmpty()) {
 			return { fromRank, BadgeRole::User, false };
 		}
+		// nyx: the server does not send from_rank, member tags come with the admins list
+		if (const auto r = info->memberRanks.find(userId); r != info->memberRanks.end() && !r->second.isEmpty()) {
+			return { r->second, BadgeRole::User, false };
+		}
 		return { QString(), BadgeRole::User, false };
 	}();
 	auto tagText = TextWithEntities{
